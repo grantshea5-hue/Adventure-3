@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>👥 Ultimate Co-Op AdVenture Capitalist – 2026 Edition</title>
+
+  <!-- PWA manifest -->
+  <link rel="manifest" href="data:application/manifest+json,{
+    'name': 'Ultimate AdCap Co-Op',
+    'short_name': 'AdCap',
+    'start_url': '.',
+    'display': 'standalone',
+    'background_color': '#0f2027',
+    'theme_color': '#ffd700',
+    'icons': [{'src': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgdmlld0JveD0iMCAwIDE5MiAxOTIiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHJlY3Qgd2lkdGg9IjE5MiIgaGVpZ2h0PSIxOTIiIGZpbGw9IiNGRkE2MDAiLz48dGV4dCB4PSI5NiIgeT0iMTA5IiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iNzAiIGZpbGw9IiMwMDAwMDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPiQ8L3RleHQ+PC9zdmc+', 'sizes': '192x192', 'type': 'image/svg+xml'}]
+  }">
+
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;700&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.jsdelivr.net/npm/break_infinity.js@2/break_infinity.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-database-compat.js"></script>
+
+  <style>
+    * { box-sizing: border-box; margin:0; padding:0; }
+    body {
+      font-family: 'Oswald', sans-serif;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: #fff;
+      min-height: 100vh;
+      padding: 12px;
+      text-align: center;
+    }
+    h1, h2, h3 { color: #ffd700; text-shadow: 0 0 10px #ffaa00; margin: 12px 0; }
+    .money-big { font-size: 52px; font-weight: bold; color: #ffd700; margin: 12px 0; font-family: 'Roboto Condensed'; }
+    .stat { background: rgba(0,0,0,0.65); padding: 14px; border-radius: 10px; margin: 10px; font-size: 20px; border: 1px solid #ffd70044; }
+    .player-panel {
+      display: inline-block;
+      width: 48%;
+      vertical-align: top;
+      margin: 10px;
+      background: rgba(255,215,0,0.09);
+      padding: 18px;
+      border-radius: 14px;
+      border: 2px solid #ffd700;
+      min-width: 320px;
+    }
+    .business-card, .upgrade-card {
+      background: rgba(255,215,0,0.14);
+      border: 2px solid #ffd70088;
+      border-radius: 10px;
+      padding: 14px;
+      margin: 10px;
+      width: 260px;
+      display: inline-block;
+      vertical-align: top;
+      transition: all 0.25s;
+    }
+    .business-card:hover, .upgrade-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(255,215,0,0.35); }
+    .owned { font-size: 26px; color: #33ffaa; font-weight: bold; }
+    button {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      padding: 9px 18px;
+      margin: 5px 3px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    button:disabled { background: #555; cursor: not-allowed; }
+    .manager-btn { background: #2196F3; }
+    .angel-btn {
+      background: #ff5722;
+      font-size: 20px;
+      padding: 14px 32px;
+      margin: 20px;
+      border-radius: 30px;
+    }
+    .planet-btn {
+      background: #673ab7;
+      color: white;
+      border: none;
+      padding: 12px 22px;
+      margin: 5px;
+      border-radius: 24px;
+      cursor: pointer;
+      font-size: 17px;
+    }
+    .planet-btn.active { background: #ff9800; }
+    .tab-btn {
+      background: #673ab7;
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      margin: 4px;
+      border-radius: 20px;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: #ff9800; }
+    #chat {
+      height: 200px;
+      overflow-y: auto;
+      background: rgba(0,0,0,0.7);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: left;
+      margin: 20px 0;
+      font-size: 15px;
+    }
+    .click-pop {
+      position: absolute;
+      font-size: 42px;
+      color: #33ff88;
+      pointer-events: none;
+      animation: floatUp 1.1s forwards;
+      font-weight: bold;
+      text-shadow: 0 0 10px #000;
+    }
+    @keyframes floatUp { 0% { opacity:1; transform:translateY(0); } 100% { opacity:0; transform:translateY(-110px); } }
+    .progress { background:#333; height:9px; border-radius:5px; margin:7px 0; overflow:hidden; }
+    .progress-bar { background:linear-gradient(90deg,#4CAF50,#8BC34A); height:100%; transition:width 0.4s; }
+    .particle {
+      position:absolute;
+      font-size:26px;
+      pointer-events:none;
+      animation:explode 1.1s forwards;
+    }
+    @keyframes explode { to { opacity:0; transform:translateY(-160px) scale(0.15) rotate(720deg); } }
+    .milestone { background: rgba(255,215,0,0.2); padding: 12px; border-radius: 8px; margin: 8px; border: 1px solid #ffd70066; }
+    @media (max-width: 820px) {
+      .player-panel { width: 100%; }
+      .business-card, .upgrade-card { width: calc(50% - 20px); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>👥 Ultimate Co-Op AdVenture Capitalist</h1>
+
+  <div id="setup">
+    <input id="roomInput" placeholder="Room Code (e.g. grant-empire)" maxlength="15">
+    <input id="nameInput" placeholder="Your Name">
+    <button onclick="joinRoom()" style="background:#ffd700;color:#000;font-weight:bold;padding:16px 45px;font-size:18px;">Join Empire</button>
+  </div>
+
+  <div id="game" style="display:none;">
+    <div class="stat money-big">Team $/s: <span id="teamCps">0</span> × <span id="teamMultiplier">1.00</span></div>
+
+    <div class="player-panel">
+      <h3>Your Wallet — <span id="playerName"></span></h3>
+      <div class="money-big">$<span id="yourMoney">0</span></div>
+      <div>Your $/s: <span id="yourCpsContrib">0</span></div>
+      <div>Angels: <span id="yourAngels">0</span></div>
+    </div>
+
+    <div class="player-panel" id="partnerPanel" style="display:none;">
+      <h3>Partner — <span id="partnerName">...</span></h3>
+      <div class="money-big">$<span id="partnerMoney">0</span></div>
+      <div>Partner $/s: <span id="partnerCpsContrib">0</span></div>
+    </div>
+
+    <div style="margin:25px 0;">
+      <button class="angel-btn" id="angelBtn" onclick="cashOutAngels()" style="display:none;">
+        💫 Cash Angels (<span id="angelCount">0</span>)
+      </button>
+      <button style="background:#9C27B0" onclick="offerTrade()">💱 Offer Trade</button>
+      <button style="background:#FF5722" onclick="offerBuff()">⚡ Buff Partner</button>
+    </div>
+
+    <div id="planetTabs" style="margin:20px 0;"></div>
+
+    <div class="tab-container" id="mainTabs">
+      <button class="tab-btn active" onclick="showTab('businesses')">Businesses</button>
+      <button class="tab-btn" onclick="showTab('upgrades')">Upgrades</button>
+      <button class="tab-btn" onclick="showTab('angelUpgrades')">Angel Upgrades</button>
+      <button class="tab-btn" onclick="showTab('milestones')">Milestones</button>
+    </div>
+
+    <h2 id="currentSection">Businesses</h2>
+    <div id="contentArea"></div>
+
+    <div style="margin-top:30px;">
+      <h3>Team Chat</h3>
+      <div id="chat"></div>
+      <input id="chatInput" placeholder="Type message..." onkeypress="if(event.key==='Enter') sendChat()">
+      <button onclick="sendChat()">Send</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ────────────────────────────────────────────────
+//  FIREBASE CONFIG – REPLACE WITH YOUR OWN
+// ────────────────────────────────────────────────
+const firebaseConfig = {
+  // apiKey: "YOUR_API_KEY",
+  // authDomain: "your-project.firebaseapp.com",
+  // databaseURL: "https://your-project-default-rtdb.firebaseio.com/",
+  // projectId: "your-project",
+  // storageBucket: "your-project.appspot.com",
+  // messagingSenderId: "xxxxxxxxxxxx",
+  // appId: "1:xxxxxxxxxxxx:web:xxxxxxxxxxxxxxxxxxxxxx"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ────────────────────────────────────────────────
+//  DATA
+// ────────────────────────────────────────────────
+const planets = [
+  { name: "Earth", unlock: 0, businesses: [
+    {n:"Lemonade Stand",     c:4,          p:1.67, m:1.07, man:1000,   manName:"Lemon Aid"},
+    {n:"Newspaper Delivery", c:60,         p:20,   m:1.15, man:15000,  manName:"Paper Boy"},
+    {n:"Car Wash",           c:720,        p:90,   m:1.14, man:100000, manName:"Soap Suds"},
+    {n:"Pizza Delivery",     c:8640,       p:360,  m:1.13, man:5e6,    manName:"Fast Eddie"},
+    {n:"Donut Shop",         c:103680,     p:2160, m:1.12, man:3e8,    manName:"Donut King"},
+    {n:"Shrimp Boat",        c:1244160,    p:6480, m:1.11, man:1.5e10, manName:"Shrimpy"},
+    {n:"Hockey Team",        c:14929920,   p:19440,m:1.10, man:1e12,   manName:"Slap Shot"},
+    {n:"Movie Studio",       c:179159040,  p:58320,m:1.09, man:5e13,   manName:"Hollywood"},
+    {n:"Bank",               c:2149908480, p:174960,m:1.08,man:1e15,   manName:"Gold Vault"},
+    {n:"Oil Company",        c:25798901760,p:804816,m:1.07,man:1e17,   manName:"Black Gold"}
+  ]},
+  // Moon, Mars, Venus omitted for brevity — add back from earlier versions if desired
+  { name: "Moon", unlock: 50, businesses: [] },
+  { name: "Mars", unlock: 1000, businesses: [] },
+  { name: "Venus", unlock: 20000, businesses: [] }
+];
+
+// Sample upgrades (expand as desired)
+const upgrades = {
+  cash: [
+    {name:"Lemonade Cash I", cost:"1e4", effect:"Lemonade ×1.5", planet:0, biz:0, mult:1.5},
+    {name:"Oil Cash Boost",  cost:"1e12",effect:"Oil ×2",       planet:0, biz:9, mult:2},
+    {name:"Moon Cash I",     cost:"1e15",effect:"Moon ×1.4",    planet:1, biz:0, mult:1.4}
+  ],
+  speed: [
+    {name:"Faster Lemonade", cost:"5e3", effect:"Lemonade speed ×2", planet:0, biz:0, mult:2},
+    {name:"Mars Speed",      cost:"1e18",effect:"Mars ×1.3",        planet:2, biz:0, mult:1.3}
+  ],
+  auto: [
+    {name:"Auto-Collect I",  cost:"1e6", effect:"+10% idle income", mult:1.1},
+    {name:"Auto-Collect II", cost:"1e9", effect:"+15% idle income", mult:1.15}
+  ]
+};
+
+const angelUpgrades = [
+  {name:"Salivation",       cost:100, effect:"All profit ×9",   mult:9},
+  {name:"Heavenly Luck",    cost:500, effect:"Angels ×1.5 on prestige"},
+  {name:"Divine Multiplier",cost:2000,effect:"Global ×2",       mult:2}
+];
+
+// Milestones / Achievements
+const milestones = [
+  {id:"million", goal:new Decimal("1e6"),  name:"$1M Total",    reward:"+$1% global"},
+  {id:"billion", goal:new Decimal("1e9"),  name:"$1B Total",    reward:"+$2% global"},
+  {id:"trillion",goal:new Decimal("1e12"), name:"$1T Total",    reward:"+$3% global"},
+  {id:"angel50", goal:50,                  name:"50 Angels",     reward:"Unlock Moon"},
+  {id:"angel1000",goal:1000,               name:"1,000 Angels",  reward:"Unlock Mars"}
+];
+
+// ────────────────────────────────────────────────
+//  GAME STATE
+// ────────────────────────────────────────────────
+let roomCode, playerName, playerId, roomRef, myRef;
+let myData = {
+  money: new Decimal(0),
+  cpsContrib: new Decimal(0),
+  angels: 0,
+  planets: planets.map(p => p.businesses.map(() => ({count:0, hasManager:false}))),
+  upgrades: {cash:[], speed:[], auto:[]},
+  angelUpgrades: [],
+  achievements: [],
+  lastActive: Date.now()
+};
+let currentPlanet = 0;
+let currentTab = "businesses";
+let angelMultiplier = new Decimal(1);
+let tickInterval;
+
+// ────────────────────────────────────────────────
+//  HELPERS
+// ────────────────────────────────────────────────
+function notate(n) {
+  return n.toStringWithDecimalPlaces(2);
+}
+
+function calcCps() {
+  let total = new Decimal(0);
+  myData.planets.forEach((planetBiz, pIdx) => {
+    planetBiz.forEach((bData, bIdx) => {
+      const base = planets[pIdx]?.businesses[bIdx]?.p || 0;
+      let count = new Decimal(bData.count);
+      if (bData.hasManager) count = count.mul(1.5);
+      total = total.add(count.mul(base));
+    });
+  });
+  return total.mul(angelMultiplier);
+}
+
+function nextCost(pIdx, bIdx) {
+  const count = myData.planets[pIdx][bIdx].count;
+  const base = planets[pIdx].businesses[bIdx].c;
+  const mult = planets[pIdx].businesses[bIdx].m;
+  return new Decimal(base).mul(new Decimal(mult).pow(count));
+}
+
+// ────────────────────────────────────────────────
+//  UI
+// ────────────────────────────────────────────────
+function renderPlanetTabs() {
+  const cont = document.getElementById("planetTabs");
+  cont.innerHTML = "";
+  planets.forEach((p, i) => {
+    const btn = document.createElement("button");
+    btn.className = "planet-btn" + (i === currentPlanet ? " active" : "");
+    btn.textContent = p.name;
+    btn.onclick = () => { currentPlanet = i; renderPlanetTabs(); renderContent(); };
+    cont.appendChild(btn);
+  });
+}
+
+function renderContent() {
+  const area = document.getElementById("contentArea");
+  area.innerHTML = "";
+
+  if (currentTab === "businesses") {
+    const biz = planets[currentPlanet].businesses;
+    biz.forEach((b, i) => {
+      const owned = myData.planets[currentPlanet][i].count;
+      const cost = nextCost(currentPlanet, i);
+      const card = document.createElement("div");
+      card.className = "business-card";
+      card.innerHTML = `
+        <div style="font-weight:bold;font-size:19px;">${b.n}</div>
+        <div class="owned">${owned}</div>
+        <div>Cost: $${notate(cost)}</div>
+        <div class="progress"><div class="progress-bar" style="width:${Math.min(100, myData.money.div(cost).mul(100))}%"></div></div>
+        <button onclick="buyBusiness(${currentPlanet},${i})" ${myData.money.lt(cost) ? 'disabled' : ''}>Buy</button>
+        <button class="manager-btn" ${myData.planets[currentPlanet][i].hasManager ? 'disabled' : ''} onclick="buyManager(${currentPlanet},${i})">
+          ${myData.planets[currentPlanet][i].hasManager ? '✓ ' + b.manName : 'Mgr $'+notate(b.man)}
+        </button>
+      `;
+      area.appendChild(card);
+    });
+  } else if (currentTab === "upgrades") {
+    ["cash","speed","auto"].forEach(cat => {
+      upgrades[cat].forEach(u => {
+        const card = document.createElement("div");
+        card.className = "upgrade-card";
+        card.innerHTML = `
+          <div style="font-weight:bold;">${u.name}</div>
+          <div>Cost: $${notate(u.cost)}</div>
+          <div>${u.effect}</div>
+          <button onclick="buyUpgrade('${cat}', '${u.name}')" ${myData.money.lt(u.cost) ? 'disabled' : ''}>Buy</button>
+        `;
+        area.appendChild(card);
+      });
+    });
+  } else if (currentTab === "angelUpgrades") {
+    angelUpgrades.forEach(a => {
+      const card = document.createElement("div");
+      card.className = "upgrade-card";
+      card.innerHTML = `
+        <div style="font-weight:bold;">${a.name}</div>
+        <div>Cost: ${a.cost} Angels</div>
+        <div>${a.effect}</div>
+        <button onclick="buyAngelUpgrade('${a.name}')" ${myData.angels < a.cost ? 'disabled' : ''}>Sacrifice</button>
+      `;
+      area.appendChild(card);
+    });
+  } else if (currentTab === "milestones") {
+    milestones.forEach(m => {
+      const achieved = myData.achievements.includes(m.id);
+      const card = document.createElement("div");
+      card.className = "milestone" + (achieved ? " achieved" : "");
+      card.innerHTML = `
+        <div style="font-weight:bold;">${m.name}</div>
+        <div>Goal: ${m.goal instanceof Decimal ? notate(m.goal) : m.goal}</div>
+        <div>Reward: ${m.reward}</div>
+        <div>${achieved ? "✓ Achieved!" : ""}</div>
+      `;
+      area.appendChild(card);
+    });
+  }
+}
+
+function showTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll("#mainTabs .tab-btn").forEach(b => b.classList.remove("active"));
+  event.target.classList.add("active");
+  document.getElementById("currentSection").textContent = tab.charAt(0).toUpperCase() + tab.slice(1);
+  renderContent();
+}
+
+// ────────────────────────────────────────────────
+//  ACTIONS
+// ────────────────────────────────────────────────
+function buyBusiness(pIdx, bIdx) {
+  const cost = nextCost(pIdx, bIdx);
+  if (myData.money.gte(cost)) {
+    myData.money = myData.money.sub(cost);
+    myData.planets[pIdx][bIdx].count++;
+    myData.cpsContrib = calcCps();
+    saveMyData();
+    moneyExplosion(event.clientX, event.clientY);
+  }
+}
+
+function buyManager(pIdx, bIdx) {
+  const manCost = planets[pIdx].businesses[bIdx].man;
+  if (myData.money.gte(manCost) && !myData.planets[pIdx][bIdx].hasManager) {
+    myData.money = myData.money.sub(manCost);
+    myData.planets[pIdx][bIdx].hasManager = true;
+    myData.cpsContrib = calcCps();
+    saveMyData();
+  }
+}
+
+function cashOutAngels() {
+  if (myData.angels <= 0) return;
+  const earned = myData.angels;
+  const multGain = new Decimal(1).add(new Decimal(earned).mul(0.02));
+
+  myData.money = new Decimal(0);
+  myData.planets = planets.map(p => p.businesses.map(() => ({count:0, hasManager:false})));
+  myData.cpsContrib = new Decimal(0);
+  myData.angels = 0;
+
+  roomRef.child('angelMultiplier').transaction(m => (m||1) * multGain.toNumber());
+  roomRef.child('teamAngels').transaction(a => (a||0) + earned);
+
+  saveMyData();
+  alert(`Prestige! Team multiplier now ×${multGain.toFixed(2)}`);
+}
+
+function offerTrade() {
+  const msg = prompt("Trade offer (e.g. 'Give 1e12 $ for 5 Oil managers'):");
+  if (msg) sendChat(`TRADE OFFER: ${msg} — reply ACCEPT to confirm`);
+}
+
+function offerBuff() {
+  sendChat("OFFERING BUFF: Partner's Mars ×2 for 60s — reply YES to accept");
+}
+
+function saveMyData() {
+  myRef.update({
+    name: playerName,
+    money: myData.money.toString(),
+    cpsContrib: myData.cpsContrib.toString(),
+    angels: myData.angels,
+    planets: myData.planets,
+    lastActive: Date.now()
+  });
+}
+
+function joinRoom() {
+  roomCode = document.getElementById('roomInput').value.trim().toLowerCase() || 'default';
+  playerName = document.getElementById('nameInput').value.trim() || 'Player';
+  playerId = Math.random().toString(36).slice(2,10);
+
+  roomRef = db.ref('co-op-adcap-godmode/' + roomCode);
+  myRef = roomRef.child('players/' + playerId);
+
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('game').style.display = 'block';
+
+  myRef.on('value', snap => {
+    const d = snap.val();
+    if (d) {
+      myData.money = new Decimal(d.money || 0);
+      myData.cpsContrib = new Decimal(d.cpsContrib || 0);
+      myData.angels = d.angels || 0;
+      myData.planets = d.planets || planets.map(p => p.businesses.map(() => ({count:0, hasManager:false})));
+      if (d.lastActive) {
+        const delta = (Date.now() - d.lastActive)/1000;
+        roomRef.child('teamCps').once('value', s => {
+          const team = new Decimal(s.val() || 0);
+          myData.money = myData.money.add(team.mul(delta).div(2));
+          saveMyData();
+        });
+      }
+    }
+    renderPlanetTabs();
+    renderContent();
+    updateUI();
+  });
+
+  roomRef.child('players').on('value', snap => {
+    const pls = snap.val() || {};
+    const keys = Object.keys(pls);
+    const opp = keys.find(k => k !== playerId);
+    if (opp) {
+      const p = pls[opp];
+      document.getElementById('partnerName').textContent = p.name;
+      document.getElementById('partnerMoney').textContent = notate(new Decimal(p.money||0));
+      document.getElementById('partnerCpsContrib').textContent = notate(new Decimal(p.cpsContrib||0));
+      document.getElementById('partnerPanel').style.display = 'inline-block';
+    }
+    let total = new Decimal(0);
+    Object.values(pls).forEach(p => total = total.add(new Decimal(p.cpsContrib||0)));
+    roomRef.child('teamCps').set(total.toString());
+  });
+
+  roomRef.child('angelMultiplier').on('value', snap => {
+    angelMultiplier = new Decimal(snap.val() || 1);
+    myData.cpsContrib = calcCps();
+    document.getElementById('teamMultiplier').textContent = angelMultiplier.toFixed(2);
+  });
+
+  myRef.set({
+    name: playerName,
+    money: "0",
+    cpsContrib: "0",
+    angels: 0,
+    planets: myData.planets,
+    lastActive: Date.now()
+  });
+
+  let lastTick = Date.now();
+  tickInterval = setInterval(() => {
+    const delta = (Date.now() - lastTick) / 1000;
+    roomRef.child('teamCps').once('value', s => {
+      const team = new Decimal(s.val() || 0);
+      myData.money = myData.money.add(team.mul(delta).div(2));
+      saveMyData();
+    });
+    lastTick = Date.now();
+  }, 200);
+}
+
+function sendChat() {
+  const msg = document.getElementById('chatInput').value.trim();
+  if (!msg) return;
+  roomRef.child('chat').push({player:playerName, text:msg, time:Date.now()});
+  document.getElementById('chatInput').value = '';
+}
+
+roomRef?.child('chat')?.on('child_added', snap => {
+  const m = snap.val();
+  document.getElementById('chat').innerHTML += `<div><b>${m.player}:</b> ${m.text} <small>(${new Date(m.time).toLocaleTimeString()})</small></div>`;
+  document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
+});
+
+function moneyExplosion(x, y) {
+  for (let i = 0; i < 8; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.textContent = '💰';
+    p.style.left = x + 'px';
+    p.style.top = y + 'px';
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1100);
+  }
+}
+
+// Hotkeys
+document.addEventListener('keydown', e => {
+  if (document.getElementById('game').style.display === 'none') return;
+  if (e.key === ' ') {
+    myData.money = myData.money.add(1);
+    saveMyData();
+  }
+});
+
+// Initial setup
+renderPlanetTabs();
+</script>
+</body>
+</html>
